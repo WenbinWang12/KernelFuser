@@ -53,13 +53,33 @@
     <td class="r">${esc(k.fwd)}${k.removedShare ? "" : "×"}</td><td class="r">${k.bwd === "–" ? "–" : esc(k.bwd) + (k.removedShare ? "" : "×")}</td></tr>`).join("");
   $("#prod-gain").textContent = ">" + D.prodGainPct + "%";
 
-  // ---- decode chart: deployed geometric mean per model (HTML rows, so text stays readable at any width)
-  const dec = D.decode.filter((r) => r.gpu === "A800"), top = Math.ceil(Math.max(...dec.map((r) => +r.geomean)) * 10) / 10;
+  // ---- GPU selector, shared by the decode chart and the training table
   const dots = (k, n) => Array.from({ length: n }, (_, j) => `<i class="${j < k ? "" : "o"}"></i>`).join("");
-  $("#chart-decode").innerHTML = `<div class="rows">` + dec.map((r) => `<div class="brow" title="${esc(r.model)}: ${r.kept} of ${r.total} shapes kept; deployed geometric mean ${r.geomean}× (a shape that is not kept counts as 1.000×)">
+  const seg = (id, gpus, draw) => {
+    const el = $(id); if (!el || !gpus.length) return;
+    el.innerHTML = gpus.map((g, i) => `<button type="button" data-i="${i}">${esc(g)}</button>`).join("");
+    const pick = (i) => { draw(gpus[i]); $$(id + " button").forEach((b, j) => b.classList.toggle("on", j === i)); };
+    el.addEventListener("click", (e) => { if (e.target.dataset.i) pick(+e.target.dataset.i); });
+    pick(0);
+  };
+  // the GPUs are listed in the order the paper's table does, strongest campaign first
+  const gpusOf = (rows) => [...new Set(rows.map((r) => r.gpu))];
+
+  // ---- decode chart: deployed geometric mean per model (HTML rows, so text stays readable at any width)
+  const drawDecode = (gpu) => {
+    const dec = D.decode.filter((r) => r.gpu === gpu);
+    const top = Math.max(1.1, Math.ceil(Math.max(...dec.map((r) => +r.geomean)) * 10) / 10);
+    $("#chart-decode").innerHTML = `<div class="rows">` + dec.map((r) => `<div class="brow" title="${esc(r.model)} on ${esc(gpu)}: ${r.kept} of ${r.total} shapes kept; deployed geometric mean ${r.geomean}× (a shape that is not kept counts as 1.000×)">
       <span class="lab">${esc(r.model)}</span><span class="track"><span class="fill" style="width:${((+r.geomean - 1) / (top - 1) * 100).toFixed(1)}%"></span></span>
       <span class="val">${r.geomean}×</span><span class="dots">${dots(r.kept, r.total)}</span></div>`).join("") +
-    `<div class="brow axis"><span class="lab"></span><span class="track"><span>1.0×</span><span>${top.toFixed(1)}×</span></span><span class="val"></span><span class="dots">kept shapes</span></div></div>`;
+      `<div class="brow axis"><span class="lab"></span><span class="track"><span>1.0×</span><span>${top.toFixed(1)}×</span></span><span class="val"></span><span class="dots">kept shapes</span></div></div>`;
+    // the summary follows the selected GPU; the detail below it exists only for the A800 campaign
+    const kept = dec.reduce((a, r) => a + r.kept, 0), all = dec.reduce((a, r) => a + r.total, 0);
+    const geo = Math.exp(dec.reduce((a, r) => a + Math.log(+r.geomean), 0) / dec.length);
+    const a800 = gpu === "A800" ? ` · ${D.m.dtxVsPytorch}× faster than the faster compiled model and ${D.m.dtxVsAnchor}× faster than the same kernels without fusion, on kept shapes; ${D.m.dtxInvalid} of the ${D.m.dtxRows} configurations fail the correctness gate` : "";
+    $("#decode-big").innerHTML = `<b>${kept} of ${all} shapes kept</b><span>deployed geometric mean ${geo.toFixed(3)}× over ${dec.length} models on ${esc(gpu)}${a800}</span>`;
+  };
+  seg("#seg-decode", gpusOf(D.decode), drawDecode);
 
   // ---- attention census: one dot per configuration, grouped by batch size
   const sets = [["H200", "2.5.1"], ["A800", "2.5.1"]].map(([g, t]) => ({ g, t, rows: D.census.filter((r) => r.gpu === g && r.torch === t) })).filter((s) => s.rows.length);
@@ -76,9 +96,12 @@
   if (sets.length) drawCensus(0);
 
   // ---- training cells of the open-weight table
-  const tr = D.train.filter((r) => r.gpu === "A800"), models = [...new Set(tr.map((r) => r.model))];
-  const cell = (m, o) => { const r = tr.find((x) => x.model === m && x.optimizer === o); return r ? `<td class="nw">${r.shape}</td><td><span class="pill ${r.kept ? "yes" : ""}">${r.kept ? "kept" : "original path"}</span></td><td class="r">${r.speedup}×</td>` : `<td colspan="3" class="muted">not measured</td>`; };
-  $("#train-body").innerHTML = models.map((m) => `<tr><td><b>${esc(m)}</b></td>${cell(m, "AdamW")}${cell(m, "Muon")}</tr>`).join("");
+  const drawTrain = (gpu) => {
+    const tr = D.train.filter((r) => r.gpu === gpu), models = [...new Set(tr.map((r) => r.model))];
+    const cell = (m, o) => { const r = tr.find((x) => x.model === m && x.optimizer === o); return r ? `<td class="nw">${esc(r.shape)}</td><td><span class="pill ${r.kept ? "yes" : ""}">${r.kept ? "kept" : "original path"}</span></td><td class="r">${r.speedup}×</td>` : `<td colspan="3" class="muted">not measured</td>`; };
+    $("#train-body").innerHTML = models.map((m) => `<tr><td><b>${esc(m)}</b></td>${cell(m, "AdamW")}${cell(m, "Muon")}</tr>`).join("");
+  };
+  seg("#seg-train", gpusOf(D.train), drawTrain);
 
   // ---- where the gates say no
   $("#neg-body").innerHTML = D.s.rejected.sites.map((s) => `<tr><td class="nw muted">${esc(s.type)}</td><td><b>${esc(s.site)}</b></td>

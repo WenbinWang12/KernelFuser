@@ -46,7 +46,7 @@
       <h2>Snapshot</h2>
       <div class="tiles">
         <div class="tile"><div class="num" id="prod-gain"></div><div class="what">higher training throughput in production training of an industrial ranking model, with <span data-k="prod.headline.integrated"></span> of the <span data-k="prod.headline.generated"></span> generated kernels deployed</div><div class="where"><span data-k="prod.headline.gpu"></span> · against eager PyTorch</div></div>
-        <div class="tile"><div class="num"><span data-k="m.HcenKept"></span><small> / <span data-k="m.HcenConfigs"></span></small></div><div class="what">attention configurations in which the gates keep the fused Q/K-normalization and RoPE kernel, by <span data-k="m.HcenRange"></span>× over the best unfused implementation</div><div class="where"><span data-k="m.HcenModels"></span> Qwen3 models · H200</div></div>
+        <div class="tile"><div class="num"><span data-k="m.HcenKept"></span><small> / <span data-k="m.HcenConfigs"></span></small></div><div class="what">attention configurations in which the gates keep the fused Q/K-normalization and RoPE kernel, by <span data-k="m.HcenRange"></span>× over the best unfused implementation</div><div class="where"><span data-k="m.HcenModels"></span> Qwen3 and Gemma-3 models · H200</div></div>
         <div class="tile"><div class="num"><span data-k="m.dtxKept"></span><small> / <span data-k="m.dtxValid"></span> valid</small></div><div class="what">whole-model decode configurations in which the fused step is kept, <span data-k="m.dtxVsPytorch"></span>× faster than the faster compiled model</div><div class="where"><span data-k="m.dtxModels"></span> models · A800</div></div>
         <div class="tile p"><div class="num"><span data-k="s.costModel.right"></span><small> / <span data-k="s.costModel.total"></span></small></div><div class="what">gate verdicts that the cost model predicts before a kernel is written, in the attention census</div><div class="where">H100 and H200</div></div>
       </div>
@@ -123,15 +123,16 @@
       </div>
 
       <div class="card"><h3>Whole-model decode step</h3>
-        <p class="sub">One decode step from the embedding to the next-token logits, five fused kernels per decoder layer, WikiText-2 prompts on A800. The bar is the deployed geometric mean over the measured shapes against the fastest standard PyTorch path; a shape that is not kept counts as 1.000×.</p>
+        <p class="sub">One decode step from the embedding to the next-token logits, five fused kernels per decoder layer, WikiText-2 prompts. The bar is the deployed geometric mean over the measured shapes against the fastest standard PyTorch path; a shape that is not kept counts as 1.000×.</p>
+        <div class="seg" id="seg-decode" role="group" aria-label="GPU"></div>
         <div class="legend"><span><i></i>shape kept</span><span><i class="o"></i>rejected or invalid: original path runs</span></div>
         <div id="chart-decode"></div>
-        <div class="bigline"><b><span data-k="m.dtxKept"></span> of <span data-k="m.dtxValid"></span> valid kept</b><span><span data-k="m.dtxVsPytorch"></span>× faster than the faster compiled model and <span data-k="m.dtxVsAnchor"></span>× faster than the same kernels without fusion, on kept shapes · <span data-k="m.dtxRows"></span> configurations of <span data-k="m.dtxModels"></span> models measured, <span data-k="m.dtxInvalid"></span> fail the correctness gate</span></div>
+        <div class="bigline" id="decode-big"></div>
       </div>
 
       <div class="card"><h3>Training step with a fused loss</h3>
         <p class="sub">The loss and its gradient at the LM head run as one kernel. In whole training steps on WikiText-2, the fused loss is correct in <span data-k="m.trnCorrect"></span> of <span data-k="m.trnRows"></span> configurations of <span data-k="m.trnModels"></span> models and is kept in <span data-k="m.trnKept"></span>, all of <span data-k="m.trnKeptModels"></span>, where the step is <span data-k="m.trnKeptVsCompiled"></span>× faster than the compiled step. Elsewhere the loss takes too small a share of the step.</p>
-        <details><summary>Deployed training cells on A800 (AdamW and Muon)</summary><div class="scroll"><table><thead><tr><th>Model</th><th>B×S</th><th>AdamW</th><th class="r">Deployed</th><th>B×S</th><th>Muon</th><th class="r">Deployed</th></tr></thead><tbody id="train-body"></tbody></table></div></details>
+        <details><summary>Deployed training cells per GPU (AdamW and Muon)</summary><div class="seg" id="seg-train" role="group" aria-label="GPU"></div><div class="scroll"><table><thead><tr><th>Model</th><th>B×S</th><th>AdamW</th><th class="r">Deployed</th><th>B×S</th><th>Muon</th><th class="r">Deployed</th></tr></thead><tbody id="train-body"></tbody></table></div></details>
       </div>
 
       <figure class="framed"><img src="./assets/img/evidence_levels.png" alt="Dot plot of speedup over the fastest unfused implementation for Qwen3-0.6B and Qwen3-8B on A800 at three levels: kernel, module and end-to-end. Filled markers are shapes kept by the gate; most attention-kernel shapes and all prefill and Muon training shapes are rejected, while decode-step shapes are kept." />
@@ -155,7 +156,7 @@
       <h2>Limitations</h2>
       <ul class="limits">
         <li>A fusion can gain at most the headroom of its anchor. The Triton attention and GEMM anchors trail SDPA and cuBLAS at larger shapes, so the whole-model gains on open-weight models are limited to decode steps and to the training loss of small models.</li>
-        <li>The end-to-end training gain is measured on one proprietary model, and the decode-step gains are measured on one GPU.</li>
+        <li>The end-to-end training gain is measured on one proprietary model, and the decode-step gains, although measured on four GPUs, come from a single vendor&rsquo;s hardware.</li>
         <li>The cost model is evaluated on one fusion type on three GPUs. Its priors transfer less well across GPUs than across architectures, and on A800 it is less accurate than a sequence-length threshold.</li>
         <li>The correctness gate is a test, not a proof. It bounds the difference in single training steps and not in a full training run.</li>
         <li>Synthesis is not deterministic, and the variation across repeated runs of the agents is not reported.</li>
