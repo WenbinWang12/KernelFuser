@@ -18,7 +18,7 @@ process IDs, or private paths.
 - `h100_residual_refined.csv`: three H100 residual-GEMM independent retests.
 - `e1_qk_speedups.csv`: legacy isolated Q/K RMSNorm rows (144 per device,
   batch 1, no RoPE).
-- `e1_rope_qwen8_short.csv`: first-pass diagnostic RoPE-aware Qwen3-8B rows.
+- `legacy_e1_strongest.csv`: per-configuration timings of the legacy Q/K RMSNorm census (144 per device) against the strongest unfused arm; the fused kernel is kept at a speedup above 1.004.
 - `e1_rope_qwen8_v2.csv`: sanitized strict v2 Qwen3-8B isolation rows (24/24 rows pass per GPU; only two batch-one S=128 rows beat the strongest arm on each GPU).
 - `e7_rope_aa_h100_h200.csv`: sanitized six-row-per-device short-shape A/A controls.
 - `e3a_h200_speedups.csv`: expert-local MoE forward/backward ratios.
@@ -30,9 +30,9 @@ process IDs, or private paths.
   Qwen2.5-3B SwiGLU rows with plain/fused/vendor ratios.
 
 Values above one mean the fused arm is faster. E1, E1-RoPE, E4 and E7 are
-operator-level studies and do not imply end-to-end acceleration. The legacy
-Gemma v2 receipts were withdrawn; the active model-level follow-up is the
-Qwen3-8B short-sequence RoPE path listed in `experiments/RUN_REQUESTS.md`.
+operator-level studies and do not imply end-to-end acceleration.
+Whole-model decode and training results are in `experiments/whole_model/`
+and on the project page.
 
 ## Current gates
 
