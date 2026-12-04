@@ -306,7 +306,7 @@ def gpu_snapshot():
 
     ``CUDA_VISIBLE_DEVICES`` may contain logical ordinals, so the monitor first
     maps them to UUIDs and then inspects only those UUIDs.  A host-wide
-    ``len(all apps) <= 1`` test is invalid on multi-GPU OSU nodes because a
+    ``len(all apps) <= 1`` test is invalid on multi-GPU shared nodes because a
     process on another card is irrelevant (and a process on the selected card
     can be missed by that shortcut).
     """
