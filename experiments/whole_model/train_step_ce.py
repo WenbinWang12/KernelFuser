@@ -115,6 +115,7 @@ def sha(p: Path) -> str:
 
 
 GPUS = 1          # --gpus: number of visible GPUs the layers of one model copy are spread over (added 2026-11-26)
+LAYER_SPLIT = None   # --layers-per-gpu: explicit number of decoder layers on each GPU (added 2026-12-07, see layer_gpus)
 
 
 def layer_gpus(text, n):
@@ -122,8 +123,19 @@ def layer_gpus(text, n):
     The first GPU also holds the embedding and the last one the final norm and an untied head, so they get fewer
     layers.  (Until 2026-11-27 the groups had equal layer counts; with Qwen3.8-27B and AdamW the first and last
     GPU then ran out of memory in the optimizer step by about 0.2 GiB while the middle ones had 30 GiB free.)
-    Greedy: a layer goes to the current GPU unless that leaves the GPU further from its share than stopping."""
+    Greedy: a layer goes to the current GPU unless that leaves the GPU further from its share than stopping.
+
+    --layers-per-gpu a,b,...: the groups are given instead (still contiguous, in order).  Added 2026-12-07 for
+    Qwen3.5-35B-A3B on four 94 GiB GPUs: the last GPU holds, besides its 8.92e9 parameters, 12.7 GiB that are not
+    allocated by PyTorch, and ran out of memory in the AdamW step (weights, gradients, two moments and the square
+    root temporary are five BF16 copies, 83 GiB) while the two middle GPUs had 12 GiB free; 10,10,11,9 moves one
+    layer from the last GPU to the third.  The computation is unchanged; the split is recorded in the receipt
+    (protocol.layers_per_gpu and gate_memory.parameters_per_gpu)."""
     layers = text.model.layers
+    if LAYER_SPLIT is not None:
+        if len(LAYER_SPLIT) != n or sum(LAYER_SPLIT) != len(layers) or min(LAYER_SPLIT) < 1:
+            raise ValueError(f"--layers-per-gpu {LAYER_SPLIT}: needs {n} positive counts that sum to {len(layers)} layers")
+        return [g for g, c in enumerate(LAYER_SPLIT) for _ in range(c)]
     count = lambda mod: sum(p.numel() for p in mod.parameters())
     sizes = [count(layer) for layer in layers]
     tied = text.lm_head.weight is text.get_input_embeddings().weight
@@ -714,7 +726,10 @@ def one_row(model_dir, B, S, args, impl):
     try:
         gc.collect(); torch.cuda.empty_cache(); torch._dynamo.reset()
         base = load(model_dir, "cuda")
-        vocab = int(base.config.vocab_size)
+        # Multimodal checkpoints (Gemma-3 in transformers >= 4.50) expose the decoder geometry
+        # on config.text_config; the outer config has no vocab_size/hidden_size.
+        cfg = getattr(base.config, "text_config", base.config)
+        vocab = int(cfg.vocab_size)
         gen = torch.Generator(device="cpu").manual_seed(seed)
         total = args.warmup + args.steps
         heldout = None
@@ -730,8 +745,8 @@ def one_row(model_dir, B, S, args, impl):
             batches2 = ([torch.randint(0, vocab, (B, S), generator=gen, dtype=torch.long).cuda() for _ in range(total)]
                         if args.retest else None)
             row["data"] = {"kind": "seeded random token ids"}
-        row["model_config"] = {"hidden": int(base.config.hidden_size), "vocab": vocab,
-                               "layers": int(base.config.num_hidden_layers),
+        row["model_config"] = {"hidden": int(cfg.hidden_size), "vocab": vocab,
+                               "layers": int(cfg.num_hidden_layers),
                                "tied_head": bool(base.lm_head.weight is base.get_input_embeddings().weight),
                                "text_decoder_only": bool(getattr(base, "kf_text_decoder_only", False)),
                                "parameters": sum(p.numel() for p in base.parameters())}
@@ -870,14 +885,20 @@ def main():
     ap.add_argument("--lean", action="store_true")
     ap.add_argument("--gpus", type=int, default=1,
                     help="spread the layers of the model over this many visible GPUs (step time is then wall clock)")
+    ap.add_argument("--layers-per-gpu", help="with --gpus: comma list, number of decoder layers on each GPU, in order "
+                                             "(default: contiguous groups with balanced parameter counts)")
     ap.add_argument("--mem-lock", type=Path, help="lock directory shared by stages whose gate holds a large CPU-side oracle")
     ap.add_argument("--cpu-threads", type=int, default=4)
     ap.add_argument("--oracle-threads", type=int, default=16)
     args = ap.parse_args()
-    global GPUS
+    global GPUS, LAYER_SPLIT
     GPUS = args.gpus
     if GPUS > torch.cuda.device_count():
         ap.error(f"--gpus {GPUS} but {torch.cuda.device_count()} GPUs are visible")
+    if args.layers_per_gpu:
+        LAYER_SPLIT = [int(x) for x in args.layers_per_gpu.split(",")]
+        if GPUS < 2 or len(LAYER_SPLIT) != GPUS:
+            ap.error(f"--layers-per-gpu needs --gpus > 1 and one count per GPU ({GPUS})")
     torch.set_num_threads(args.cpu_threads)
     try:
         import torch._inductor.config as _ic
@@ -900,6 +921,7 @@ def main():
                         "retest": bool(args.retest), "aa": bool(args.aa), "grad_device": args.grad_device,
                         "oracle_device": args.oracle_device, "lean": bool(args.lean),
                         "gpus": args.gpus, "step_timer": "cuda events" if args.gpus == 1 else "wall clock between synchronizations of all GPUs",
+                        "layers_per_gpu": LAYER_SPLIT if LAYER_SPLIT is not None else "balanced parameter counts",
                         "cpu_threads": args.cpu_threads, "oracle_threads": args.oracle_threads,
                         "data": str(args.data.name) if args.data else "seeded random token ids",
                         "gate_version": GATE_VERSION},

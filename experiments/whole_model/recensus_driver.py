@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OSDI re-census driver (written 2026-11-20).
+"""Re-census driver (written 2026-11-20).
 
 Runs the checked-in refined census runner (e1_rope_refined_census.py) with the
 checked-in kernels (e1_rope_refined_impl.py).  Nothing in those two files is

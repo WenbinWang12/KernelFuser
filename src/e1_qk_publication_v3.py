@@ -17,7 +17,7 @@ import triton.language as tl
 
 MODELS = {
  'Qwen3-0.6B': (16, 8, 128),
- 'Qwen3-1.7B': (32, 8, 128),
+ 'Qwen3-1.7B': (16, 8, 128),
  'Qwen3-4B': (32, 8, 128),
  'Qwen3-8B': (32, 8, 128),
  'Qwen3-32B': (64, 8, 128),
@@ -27,6 +27,7 @@ MODELS = {
  'Gemma-3-27B': (32, 16, 128),
 }
 EPS = 1e-6
+assert MODELS['Qwen3-1.7B'] == (16, 8, 128), 'Qwen3-1.7B must use 16 query heads, 8 KV heads, head_dim 128'
 ATOL = .025
 RTOL = .025
 RL2 = .025
@@ -515,6 +516,7 @@ def main():
  rec['protocol']['correctness']='FP32 and timed BF16 arms against FP32 oracle; compiled BF16 arm checked; no backward/update claim'
  rec['protocol']['torchdynamo_reset']='torch._dynamo.reset() immediately before each shape compile'
  rec['protocol']['gpu_exclusivity']='nvidia-smi selected physical GPU sampled at row start/end and every second; any foreign PID invalidates row'
+ rec['geometry_correction']={'model':'Qwen3-1.7B','old_Hq':32,'corrected_Hq':16,'Hkv':8,'D':128,'hidden_size':2048,'config_source':'https://huggingface.co/Qwen/Qwen3-1.7B/raw/main/config.json','note':'Only the Qwen3-1.7B query-head geometry changed; original timing and correctness protocols retained.'}
  for causal in [x.strip().lower()=='true' for x in a.causal_modes.split(',')]:
   CAUSAL_MODE=causal
   for name in a.models.split(','):
@@ -522,6 +524,10 @@ def main():
    for s in map(int,a.sizes.split(',')):
     print('RUN',name,'causal',causal,'S',s,flush=True)
     row={'S':s,'causal':causal,'timed_dtype':'bfloat16','correctness':{'pass':False},'errors':[]}
+    audit_xs,_=inputs(cfg,s,0)
+    row['actual_tensor_shapes']={label:list(x.shape) for label,x in zip(('q','k','v','q_norm_weight','k_norm_weight'),audit_xs)}
+    if name=='Qwen3-1.7B': assert tuple(audit_xs[0].shape)==(1,16,s,128) and tuple(audit_xs[1].shape)==(1,8,s,128)
+    del audit_xs
     row['gpu_exclusivity']={'poll_seconds':1.0,'before':gpu_exclusivity_snapshot()}
     if not row['gpu_exclusivity']['before']['exclusive']:
      raise RuntimeError('Selected GPU is occupied or exclusivity cannot be checked: '+repr(row['gpu_exclusivity']['before']))

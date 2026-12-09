@@ -3,6 +3,7 @@ outputs/
 traces/
 receipts/
 *.json
+!results/normalization_census/*.json
 *.jsonl
 *.log
 *.chrome_trace.json
