@@ -1367,11 +1367,31 @@ window.KF_DATA = {
     "cells": [
      {
       "v": "29 / 24",
-      "best": false
+      "best": false,
+      "parts": [
+       {
+        "v": "29",
+        "best": false
+       },
+       {
+        "v": "24",
+        "best": false
+       }
+      ]
      },
      {
       "v": "24 / 39",
-      "best": false
+      "best": false,
+      "parts": [
+       {
+        "v": "24",
+        "best": false
+       },
+       {
+        "v": "39",
+        "best": false
+       }
+      ]
      },
      {
       "v": "38",
@@ -1383,11 +1403,31 @@ window.KF_DATA = {
      },
      {
       "v": "7 / 13",
-      "best": false
+      "best": false,
+      "parts": [
+       {
+        "v": "7",
+        "best": false
+       },
+       {
+        "v": "13",
+        "best": false
+       }
+      ]
      },
      {
-      "v": "7 / 4",
-      "best": true
+      "v": "6 / 4",
+      "best": true,
+      "parts": [
+       {
+        "v": "6",
+        "best": false
+       },
+       {
+        "v": "4",
+        "best": true
+       }
+      ]
      },
      {
       "v": "3",

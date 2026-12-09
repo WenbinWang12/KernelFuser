@@ -7,7 +7,7 @@
 <meta name="description" content="KernelFuser hands kernel fusion to LLM agents and admits a fused kernel, shape by shape, only where it preserves every parameter update and beats the fastest unfused implementation." />
 <meta name="theme-color" content="#FFFFFF" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1.5' y='7' width='29' height='18' rx='5' fill='%23EEF7F0' stroke='%233FA35B' stroke-width='3'/%3E%3Ccircle cx='10' cy='16' r='4' fill='%23F2A33A'/%3E%3Crect x='16' y='12' width='10' height='8' rx='1.5' fill='%234C78A8'/%3E%3C/svg%3E" />
-<link rel="stylesheet" href="./assets/style.css" />
+<link rel="stylesheet" href="./assets/style.css?v=20261209" />
 </head>
 <body id="top">
 <header class="site-header"><div class="inner">
@@ -26,17 +26,16 @@
 
   <article>
     <div class="cover">
-      <span class="eyebrow" id="eyebrow">Anonymous submission under double-blind review</span>
       <h1><span class="brand">Kernel<span>Fuser</span></span>: Automating Kernel Fusion with LLM Agents</h1>
-      <p class="byline" id="byline">Anonymous authors</p><p class="byline small" id="affil"></p>
+      <p class="byline" id="byline">Wenbin Wang<sup>*</sup>, Junqing Zhou<sup>*</sup>, Ethan Che, Jason Ansel, Max Leung, Jia Liu, Menglu Yu</p><p class="byline small" id="affil"><sup>*</sup>Equal contribution</p>
 
-      <div class="hero"><video controls preload="metadata" playsinline poster="./assets/overview-poster.jpg" width="1920" height="1080"
+      <div class="hero"><video controls preload="metadata" playsinline poster="./assets/overview-poster.jpg?v=20261209" width="1920" height="1080"
         aria-label="Narrated overview animation of KernelFuser: separate kernels and their round trips through HBM, kernel fusion, the cost model, the four-stage pipeline with its two gates, the production result, the open-weight results and the rejected fusions.">
-        <source src="./assets/overview.mp4" type="video/mp4" /><track kind="captions" src="./assets/overview.vtt" srclang="en" label="English" /></video></div>
+        <source src="./assets/overview.mp4?v=20261209" type="video/mp4" /><track kind="captions" src="./assets/overview.vtt?v=20261209" srclang="en" label="English" /></video></div>
       <p class="hero-note">Narrated overview with English captions. The narration is synthesized speech.</p>
 
       <div class="buttons">
-        <a class="btn off" id="btn-code"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6M13.5 4l-3 16"/></svg><span><b>Code</b> <small>withheld for anonymous review</small></span></a>
+        <a class="btn off" id="btn-code"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6M13.5 4l-3 16"/></svg><span><b>Code</b> <small>repository</small></span></a>
         <a class="btn off" id="btn-paper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></svg><span><b>Paper</b> <small>under review</small></span></a>
         <a class="btn" href="#open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 19V5M4 19h16M8 16v-5M12 16V8M16 16v-7"/></svg><span><b>Results</b> <small>kept and rejected</small></span></a>
       </div>
@@ -57,7 +56,7 @@
     <section id="problem">
       <h2>Every operator is its own kernel</h2>
       <p>Most of the arithmetic in a transformer layer runs in GEMMs and attention. The normalizations, residual additions and activations between them perform only a few operations per byte: each reads a tensor that the previous kernel has just written to high-bandwidth memory (HBM) and writes a new one for the next kernel. Even after compilation they take a large share of the run time. In Qwen3-4B under <code>torch.compile</code> on an H200, 11 of the 17 kernels from the end of one MLP block to the next attention kernel are Triton kernels for normalization, residual addition, activation and RoPE. They take 23% of the kernel time, and every projection stays a separate cuBLAS kernel.</p>
-      <figure class="framed"><img src="./assets/img/trace_compile.png" alt="Kernel timeline of Qwen3-4B on H200 under torch.compile for a 512-token sequence: five cuBLAS GEMM kernels take 56% of the time, one attention kernel 21%, and eleven Triton kernels, including the Q/K normalization and RoPE, 23%." />
+      <figure class="framed"><img src="./assets/img/trace_compile.png?v=20261209" alt="Kernel timeline of Qwen3-4B on H200 under torch.compile for a 512-token sequence: five cuBLAS GEMM kernels take 56% of the time, one attention kernel 21%, and eleven Triton kernels, including the Q/K normalization and RoPE, 23%." />
         <figcaption>Profiled kernels of Qwen3-4B on H200 under the default mode of <code>torch.compile</code>, from the end of one MLP block to the next attention kernel, for a 512-token sequence.</figcaption></figure>
       <p>Compilers fuse adjacent memory-bound operators, but they call GEMM and attention from vendor libraries such as cuBLAS and FlashAttention. A library kernel is precompiled, so a compiler cannot add an operator to it, and a memory-bound operator next to a GEMM or attention kernel still passes its tensor through HBM. Removing this round trip means running the operator inside that kernel, the <em>anchor</em> of the fusion. Production systems do this with hand-written fused kernels, one model family and one GPU generation at a time.</p>
       <div class="two">
@@ -66,10 +65,10 @@
       </div>
       <p>KernelFuser covers four fusion types.</p>
       <div class="types">
-        <figure><img src="./assets/img/types_prologue.png" alt="Prologue: a memory-bound operator and a GEMM inside one fused kernel; the round trip between them is removed." /><figcaption>Prologue</figcaption><p>on an input tile right after the anchor loads it</p></figure>
-        <figure><img src="./assets/img/types_epilogue.png" alt="Epilogue: a GEMM followed by a memory-bound operator inside one fused kernel." /><figcaption>Epilogue</figcaption><p>on an output tile right before the anchor writes it</p></figure>
-        <figure><img src="./assets/img/types_multigemm.png" alt="Multi-GEMM chain: two GEMMs with an operator between them inside one fused kernel." /><figcaption>Multi-GEMM chain</figcaption><p>dependent GEMMs with their intermediates kept on chip</p></figure>
-        <figure><img src="./assets/img/types_membound.png" alt="Memory-bound chain: three consecutive memory-bound operators inside one fused kernel." /><figcaption>Memory-bound chain</figcaption><p>consecutive memory-bound operators in one kernel</p></figure>
+        <figure><img src="./assets/img/types_prologue.png?v=20261209" alt="Prologue: a memory-bound operator and a GEMM inside one fused kernel; the round trip between them is removed." /><figcaption>Prologue</figcaption><p>on an input tile right after the anchor loads it</p></figure>
+        <figure><img src="./assets/img/types_epilogue.png?v=20261209" alt="Epilogue: a GEMM followed by a memory-bound operator inside one fused kernel." /><figcaption>Epilogue</figcaption><p>on an output tile right before the anchor writes it</p></figure>
+        <figure><img src="./assets/img/types_multigemm.png?v=20261209" alt="Multi-GEMM chain: two GEMMs with an operator between them inside one fused kernel." /><figcaption>Multi-GEMM chain</figcaption><p>dependent GEMMs with their intermediates kept on chip</p></figure>
+        <figure><img src="./assets/img/types_membound.png?v=20261209" alt="Memory-bound chain: three consecutive memory-bound operators inside one fused kernel." /><figcaption>Memory-bound chain</figcaption><p>consecutive memory-bound operators in one kernel</p></figure>
       </div>
     </section>
 
@@ -83,14 +82,14 @@
       <p class="muted small">Bar lengths are schematic. Blue: anchor kernel. Orange: separate memory-bound kernels. Hatched green: work that the fusion adds to the anchor.</p>
       <div class="formula">speedup = <i>t<sub>B</sub></i> / <i>t<sub>F</sub></i> = 1 / ((1 − <i>f</i>)(1 + <i>c</i>)) &nbsp;&nbsp;·&nbsp;&nbsp; faster if and only if <i>f</i> &gt; <i>c</i> / (1 + <i>c</i>)</div>
       <p>The overhead depends on where the merged work runs. It is small when the work uses values that the anchor already holds on chip, such as a residual addition in an epilogue. It grows when a prologue repeats its work in every thread block that loads the same tile, when the merged work competes with the matrix multiplication for registers, and when a normalization row spans several thread blocks. All of this changes with the input shape and the GPU, so the same fused kernel can be faster at short sequences and slower at long ones.</p>
-      <figure class="framed"><div class="two" style="margin:0"><img src="./assets/img/prologue_separate.png" alt="A separate kernel normalizes each key tile once and passes it through HBM to four query blocks." /><img src="./assets/img/prologue_fused.png" alt="A fused prologue normalizes each key tile again in every one of four query blocks." /></div>
+      <figure class="framed"><div class="two" style="margin:0"><img src="./assets/img/prologue_separate.png?v=20261209" alt="A separate kernel normalizes each key tile once and passes it through HBM to four query blocks." /><img src="./assets/img/prologue_fused.png?v=20261209" alt="A fused prologue normalizes each key tile again in every one of four query blocks." /></div>
         <figcaption>Key normalization before attention with four query blocks. Left: a separate kernel normalizes each key tile once and passes it through HBM. Right: a fused prologue normalizes each key tile again in every query block.</figcaption></figure>
       <p>A low overhead is still not enough. The fastest unfused implementation may call a vendor kernel that is faster than the anchor. Even if the anchor hides all of the merged work, a fused kernel is at most as fast as the anchor alone, so its speedup over the fastest unfused implementation never exceeds the <em>headroom</em>, that implementation's time divided by the anchor time. Below a headroom of one the fusion loses without any overhead. KernelFuser therefore judges every fused kernel, at every shape, against the fastest unfused implementation.</p>
     </section>
 
     <section id="system">
       <h2>The agents propose, and the measurements decide</h2>
-      <figure><img src="./assets/img/overview.png" alt="Overview of KernelFuser. A PyTorch module enters four components: Model Parser, Fusion Explorer with the cost model, Kernel Synthesizer with a generator and a supervisor agent, and Kernel Assembler with a correctness gate and a performance gate. A rejected plan backs off to its sub-chains. An evidence ledger and a kernel repository connect the components. The fused module calls the fused kernel at the shapes that passed and the original kernels elsewhere." />
+      <figure><img src="./assets/img/overview.png?v=20261209" alt="Overview of KernelFuser. A PyTorch module enters four components: Model Parser, Fusion Explorer with the cost model, Kernel Synthesizer with a generator and a supervisor agent, and Kernel Assembler with a correctness gate and a performance gate. A rejected plan backs off to its sub-chains. An evidence ledger and a kernel repository connect the components. The fused module calls the fused kernel at the shapes that passed and the original kernels elsewhere." />
         <figcaption>KernelFuser takes a PyTorch module, a family of input shapes, a target GPU and a task mode, and returns a module that computes the same function with fused kernels at the admitted shapes. The evidence ledger and the Kernel Repository carry measurements and verified kernels across runs.</figcaption></figure>
       <div class="steps">
         <div class="step"><h3>Model Parser</h3><p>Captures the forward graph with TorchDynamo and the backward graph with AOTAutograd, profiles every unfused kernel and maps it to its graph node.</p></div>
@@ -105,7 +104,7 @@
           <div><h3>Performance gate</h3><p>Times the fused kernel against compiled PyTorch, the vendor library and the anchor without fusion, interleaved inside CUDA graphs, and keeps it at a shape only if it beats the fastest of them by more than the noise floor ε (0.004 on H100 and H200, 0.01 on A800).</p></div></div>
       </div>
       <p>The agents can change any kernel but none of the code that judges it: the tests, tolerances, timing harness and gates are fixed before synthesis, and a tamper check confirms afterwards that they are unchanged. When a plan fails, KernelFuser backs off to the smaller plans it contains. Every verdict goes to an append-only evidence ledger with its measured times, and every kernel a model runs can be traced back to the measurements that admitted it.</p>
-      <figure class="framed"><div class="two" style="margin:0"><img src="./assets/img/planner_backoff.png" alt="Back-off: a plan that fails is split into sub-chains of a smaller fusion type." /><img src="./assets/img/planner_rank.png" alt="Ranking: plans are tried in order of the time they can save; a plan whose saved fraction is far below the break-even fraction waits." /></div>
+      <figure class="framed"><div class="two" style="margin:0"><img src="./assets/img/planner_backoff.png?v=20261209" alt="Back-off: a plan that fails is split into sub-chains of a smaller fusion type." /><img src="./assets/img/planner_rank.png?v=20261209" alt="Ranking: plans are tried in order of the time they can save; a plan whose saved fraction is far below the break-even fraction waits." /></div>
         <figcaption>Fusion Explorer and cost model. Left: a plan that fails is split into sub-chains. Right: plans are tried in order of the time they can save in the model, and a plan whose saved fraction is far below the break-even fraction waits.</figcaption></figure>
       <p><b>Cost model.</b> Every attempt costs agent time and GPU time, so the verdict of the performance gate is predicted before a kernel is written. The profile gives <i>f</i> and the headroom; only <i>c</i> is unknown. The cost model takes the median overhead that the ledger records for the same fusion type and backend on other model architectures, predicts the fused time as <i>t<sub>G</sub></i>(1 + <i>ĉ</i>), and compares it with the fastest unfused implementation. Plans are ranked by the time they can save in the model, not by the speedup of their kernels.</p>
     </section>
@@ -143,7 +142,7 @@
     <section id="levels">
       <h2>From kernels to whole steps</h2>
       <p>Decode steps gain, and training steps rarely do. Measuring the same fusions at three levels on A800 shows where the gain is lost: a kernel row isolates one operator boundary, a module row places the fused operators in one MLP block, and an end-to-end row runs the complete step with the shape check enabled.</p>
-      <figure class="framed"><img src="./assets/img/evidence_levels.png" alt="Tick plot of speedup over the fastest unfused implementation for Qwen3-0.6B and Qwen3-8B on A800 at kernel, module and end-to-end level. Attention-kernel shapes are kept at 13 of 50 and 14 of 48; the LM-head loss in the GEMM loses everywhere; the MLP block is kept at 13 of 14 shapes; decode steps are kept at all 22 valid shapes; prefill at 1 of 15 and training steps at 1 of 21." />
+      <figure class="framed"><img src="./assets/img/evidence_levels.png?v=20261209" alt="Tick plot of speedup over the fastest unfused implementation for Qwen3-0.6B and Qwen3-8B on A800 at kernel, module and end-to-end level. Attention-kernel shapes are kept at 13 of 50 and 14 of 48; the LM-head loss in the GEMM loses everywhere; the MLP block is kept at 13 of 14 shapes; decode steps are kept at all 22 valid shapes; prefill at 1 of 15 and training steps at 1 of 21." />
         <figcaption>The same fusions measured as kernels, in one MLP block, and in whole steps on A800 for Qwen3-0.6B and Qwen3-8B. Each tick is one measured shape at its speedup over the fastest unfused implementation; dark ticks are kept, light ticks rejected. The axis left of the break is compressed.</figcaption></figure>
       <p>At the kernel level the gate keeps the fused attention kernel at 13 of 50 shapes of Qwen3-0.6B and 14 of 48 of Qwen3-8B, and the fused loss with its gradient at 10 of 12; fusing the loss into the LM-head GEMM loses at every shape. In one MLP block it keeps 13 of 14 shapes. In whole steps, decode keeps the fusion at all 22 valid shapes, but prefill keeps 1 of 15 and the training step 1 of 21. A fusion pays in a whole step only when the fused operators take a large share of it; on H200, whole prefill steps of four Qwen3 models with the fused attention kernel stay within 0.98–1.02× of the fastest unfused implementation in all 16 configurations.</p>
     </section>
@@ -157,8 +156,8 @@
         <div id="chart-census"></div><div class="bigline" id="census-big"></div>
       </div>
       <p>On H200 the gate keeps the kernel in 142 of 216 configurations, 1.01–1.18× faster than the fastest unfused implementation: 116 of the 144 configurations at batch sizes 8 and 32, but only 26 of the 72 single-sequence configurations. On A800 it keeps 80 of 216, and on H100 20 of the 24 configurations of Qwen3-8B.</p>
-      <figure class="framed"><img src="./assets/img/sweep_legend.png" alt="Legend: blue Qwen3-0.6B, orange Qwen3-8B, filled marker kept by the performance gate, hollow marker rejected, dashed line the keep threshold on A800 (1.01x)." style="margin-bottom:10px" />
-        <div class="three"><img src="./assets/img/sweep_seq.png" alt="Attention-kernel speedup over sequence length 64 to 2K at batch sizes 1 and 8: near or above 1 up to 512 tokens, falling to 0.69-0.80 at 2K." /><img src="./assets/img/sweep_batch.png" alt="Speedup of the attention kernel at S=256 and of the whole decode step at 256 cached tokens over batch size." /><img src="./assets/img/sweep_train.png" alt="Training-step speedup of Qwen3-0.6B with the fused loss over tokens per step, between 0.996 and 1.016." /></div>
+      <figure class="framed"><img src="./assets/img/sweep_legend.png?v=20261209" alt="Legend: blue Qwen3-0.6B, orange Qwen3-8B, filled marker kept by the performance gate, hollow marker rejected, dashed line the keep threshold on A800 (1.01x)." style="margin-bottom:10px" />
+        <div class="three"><img src="./assets/img/sweep_seq.png?v=20261209" alt="Attention-kernel speedup over sequence length 64 to 2K at batch sizes 1 and 8: near or above 1 up to 512 tokens, falling to 0.69-0.80 at 2K." /><img src="./assets/img/sweep_batch.png?v=20261209" alt="Speedup of the attention kernel at S=256 and of the whole decode step at 256 cached tokens over batch size." /><img src="./assets/img/sweep_train.png?v=20261209" alt="Training-step speedup of Qwen3-0.6B with the fused loss over tokens per step, between 0.996 and 1.016." /></div>
         <figcaption>Controlled sweeps on A800. (a) The fused attention kernel over the sequence length at batch sizes 1 and 8, causal. (b) The same kernel at <i>S</i> = 256 and the whole decode step at 256 cached tokens over the batch size. (c) The training step of Qwen3-0.6B with the fused loss over the tokens per step. Filled markers are kept, hollow markers rejected.</figcaption></figure>
       <p><b>Sequence length and batch size.</b> On A800 the fused attention kernel wins only between 256 and 512 tokens and loses at longer sequences, down to 0.69–0.80× at 2,048 tokens. The normalization traffic grows linearly with <i>S</i> and the attention work quadratically, so <i>f</i> shrinks, while <i>c</i> does not, because every thread block still normalizes each key tile it loads. A larger batch helps instead: at <i>S</i> = 256 the gain grows with the batch size up to 1.07×. The decode step keeps its gain across batch sizes (1.10–1.16× for Qwen3-0.6B, 1.03–1.04× for Qwen3-8B), and the training step of Qwen3-0.6B stays within 0.996–1.016×.</p>
       <p><b>The baseline decides.</b> Folding only the normalization into the same Triton attention kernel beats that anchor after a separate normalization in 77 of 144 configurations on H100 and 69 on H200, by up to 1.58× and 1.34×. Against the fastest unfused implementation the gate keeps it in only 33 and 32, all at sequence lengths up to 256: at longer sequences <code>torch.compile</code> calls SDPA, which is faster than the Triton anchor even without the normalization. The residual epilogue shows the same for GEMM: it beats the Triton GEMM with a separate addition in 29 of 32 configurations on H100 and all 32 on H200, by up to 1.13× and 1.10×, but cuBLAS adds the residual inside its own GEMM call, so the gate keeps cuBLAS in all configurations on H100 and 30 of 32 on H200.</p>
@@ -210,11 +209,11 @@
 
     <section id="artifact">
       <h2>Artifact</h2>
-      <p>The paper is under double-blind review, so this page carries no author names. <a data-repo hidden href="#">Code repository</a></p>
+      <p><a data-repo hidden href="#">Code repository</a></p>
       <p class="muted small">The tables and charts on this page are generated from the paper sources by <code>build_data.mjs</code>, which checks every count against the paper's tables and text. Data generated <span data-k="generated"></span>.</p>
 <pre><code>@misc{kernelfuser,
   title  = {KernelFuser: Automating Kernel Fusion with LLM Agents},
-  author = {Anonymous},
+  author = {Wang, Wenbin and Zhou, Junqing and Che, Ethan and Ansel, Jason and Leung, Max and Liu, Jia and Yu, Menglu},
   note   = {Under review}
 }</code></pre>
     </section>
@@ -222,8 +221,8 @@
 </main>
 
 <footer><div class="inner"><span>KernelFuser · project page</span><span><a href="#top">Back to top</a></span></div></footer>
-<script src="./assets/config.js"></script>
-<script src="./assets/data.js"></script>
-<script src="./assets/site.js"></script>
+<script src="./assets/config.js?v=20261209"></script>
+<script src="./assets/data.js?v=20261209"></script>
+<script src="./assets/site.js?v=20261209"></script>
 </body>
 </html>

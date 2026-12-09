@@ -41,65 +41,69 @@ KernelFuser decides with measurements.
 The Model Parser captures the forward and backward graphs and profiles the unfused kernels.
 
 11
-00:01:01.404 --> 00:01:07.927
-The Fusion Explorer enumerates fusion plans around each GEMM and attention kernel, and ranks them with the cost model.
+00:01:01.404 --> 00:01:09.986
+The Fusion Explorer enumerates fusion plans around each GEMM and attention kernel, and its cost model predicts the verdict of each plan before any kernel is written.
 
 12
-00:01:09.177 --> 00:01:14.540
+00:01:11.236 --> 00:01:16.600
 In the Kernel Synthesizer, a generator agent writes the fused forward and backward kernels.
 
 13
-00:01:14.690 --> 00:01:19.124
+00:01:16.750 --> 00:01:21.183
 A supervisor agent runs fixed tests and sends each failed test back.
 
 14
-00:01:20.374 --> 00:01:24.963
+00:01:22.433 --> 00:01:27.022
 The Kernel Assembler admits a kernel through two gates that the agents cannot change.
 
 15
-00:01:25.113 --> 00:01:30.316
+00:01:27.172 --> 00:01:32.375
 The correctness gate compares outputs, gradients and weight updates with the original module.
 
 16
-00:01:30.466 --> 00:01:36.449
+00:01:32.525 --> 00:01:38.508
 The performance gate keeps the kernel only at the input shapes where it beats the fastest unfused implementation.
 
 17
-00:01:36.599 --> 00:01:42.752
+00:01:38.658 --> 00:01:44.812
 At every other shape the module runs its original path, and a rejected plan backs off to its sub-chains.
 
 18
-00:01:44.002 --> 00:01:51.025
+00:01:46.062 --> 00:01:53.085
 In production, KernelFuser generated 8 kernels for an industrial ranking model trained on B200 GPUs.
 
 19
-00:01:51.175 --> 00:01:59.214
+00:01:53.235 --> 00:02:01.273
 All 8 pass the correctness gate, and 5 of them run in production training, where together they raise training throughput by more than 10 percent.
 
 20
-00:02:00.464 --> 00:02:12.040
+00:02:02.523 --> 00:02:14.100
 On open-weight language models on an H200 GPU, the same gates keep the fused attention kernel in 142 of 216 configurations of nine Qwen3 and Gemma-3 models.
 
 21
-00:02:12.190 --> 00:02:24.232
-On an A800 GPU, they keep the fused decode step in 57 of 74 valid configurations, where it runs 1.02–1.45 times faster than the faster compiled model.
+00:02:14.250 --> 00:02:29.736
+Across 18 open-weight models on A100, A800, H100 and H200 GPUs, they keep the fused decode step in 229 of 360 configurations, and on the A800 in 57 of 78 valid ones.
 
 22
-00:02:24.382 --> 00:02:35.949
-The full deployment matrix covers 17 open-weight checkpoints on A100, A800, H100 and H200 GPUs, in decode and in training steps with AdamW and with Muon.
+00:02:29.886 --> 00:02:36.279
+Kept configurations run 1.02–1.45 times faster than the faster compiled model.
 
 23
-00:02:37.199 --> 00:02:39.219
-The gates also say no.
+00:02:36.429 --> 00:02:44.497
+Training steps gain less: the fused loss is kept in 11 of 72 steps with AdamW, and in 2 of 72 with Muon.
 
 24
-00:02:39.369 --> 00:02:48.936
-They reject fused attention at long sequences on A800, and six further fusion sites, mostly because vendor kernels are faster than our anchors at larger shapes.
+00:02:45.747 --> 00:02:47.767
+The gates also say no.
 
 25
-00:02:49.086 --> 00:02:52.140
-Every rejected shape runs the original path.
+00:02:47.917 --> 00:02:57.484
+They reject fused attention at long sequences on A800, and six further fusion sites, mostly because vendor kernels are faster than our anchors at larger shapes.
 
 26
-00:02:53.390 --> 00:02:57.824
+00:02:57.634 --> 00:03:00.688
+Every rejected shape runs the original path.
+
+27
+00:03:01.938 --> 00:03:06.372
 KernelFuser: the agents propose, and the measurements decide.

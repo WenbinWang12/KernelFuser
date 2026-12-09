@@ -8,11 +8,11 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const get = (p) => p.split(".").reduce((o, k) => (o == null ? o : o[k]), D);
 
-  // ---- config: links and authors (anonymous by default)
+  // ---- config: links and authors
   const repo = $("#btn-code"), paper = $("#btn-paper");
   if (CFG.repoUrl) { repo.href = CFG.repoUrl; repo.classList.remove("off"); repo.querySelector("small").textContent = "Repository"; $$("[data-repo]").forEach((a) => { a.href = CFG.repoUrl; a.hidden = false; }); }
   if (CFG.paperUrl) { paper.href = CFG.paperUrl; paper.classList.remove("off"); paper.querySelector("small").textContent = "PDF"; }
-  if (CFG.authorsHtml) { $("#byline").innerHTML = CFG.authorsHtml; $("#affil").innerHTML = CFG.affiliationsHtml || ""; $("#eyebrow").hidden = true; }
+  if (CFG.authorsHtml) { $("#byline").innerHTML = CFG.authorsHtml; $("#affil").innerHTML = CFG.affiliationsHtml || ""; }
 
   if (!D) { document.body.insertAdjacentHTML("afterbegin", '<p style="padding:12px 24px;background:#fdecec">assets/data.js is missing.</p>'); return; }
   $$("[data-k]").forEach((e) => { const v = get(e.dataset.k); e.textContent = v == null ? "?" : v; });
@@ -107,7 +107,7 @@
   $("#planner-table").innerHTML = `<thead><tr><th></th><th colspan="${half}" class="c">vs. same anchor</th><th colspan="${half}" class="c sep">vs. fastest unfused</th></tr>
     <tr><th>Predictor</th>${P.cols.map((c, i) => `<th class="r${i === half ? " sep" : ""}">${esc(c)}</th>`).join("")}</tr></thead><tbody>` +
     P.rows.map((r, j) => `${r.group && (j === 0 || P.rows[j - 1].group !== r.group) ? `<tr class="grp"><td colspan="${P.cols.length + 1}">${esc(r.group)}</td></tr>` : ""}
-      <tr><td class="nw${r.group ? " ind" : ""}">${esc(r.label)}</td>${r.cells.map((c, i) => `<td class="r${i === half ? " sep" : ""}${c.best ? " best" : ""}">${esc(c.v)}</td>`).join("")}</tr>`).join("") + "</tbody>";
+      <tr><td class="nw${r.group ? " ind" : ""}">${esc(r.label)}</td>${r.cells.map((c, i) => `<td class="r${i === half ? " sep" : ""}${c.best && !c.parts ? " best" : ""}">${c.parts ? c.parts.map((p) => (p.best ? `<b class="pb">${esc(p.v)}</b>` : esc(p.v))).join(" / ") : esc(c.v)}</td>`).join("")}</tr>`).join("") + "</tbody>";
 
   // ---- optimization steps (Table tab:opt-steps)
   const O = D.optsteps;

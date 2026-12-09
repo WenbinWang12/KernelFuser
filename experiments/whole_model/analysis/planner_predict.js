@@ -20,8 +20,7 @@
 //
 // With these defaults the four ledgers give every cell of the table, the counts in the text ("98 ... 108 ... 100",
 // "46, 36, and 44", "120 of 126", "31 errors", "37 errors on A100") and 560 of 576 right against the fastest
-// unfused implementation.  One cell differs: A800 against the fastest unfused implementation with priors from
-// H100 gives 6 here, the table prints 7.
+// unfused implementation.
 const fs = require('fs');
 
 const args = process.argv.slice(2);

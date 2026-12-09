@@ -142,7 +142,7 @@ table.heat { font-size: 13px; margin-top: 8px; } table.heat td, table.heat th { 
 table.heat td.s0 { background: #CCE3FD; } table.heat td.s1 { background: #B6D5F8; } table.heat td.s2 { background: #9DC8F7; } table.heat td.s3 { background: #84B9F3; }
 table.heat td.rej { color: #8C8C8C; } table.heat tr.tot td, table.grid tr.tot td { border-top: 1px solid var(--line); font-weight: 600; }
 table.grid { font-size: 14px; } table.grid td, table.grid th { padding: 6px 9px; } table.grid .sep { border-left: 1px solid var(--line); }
-table.grid td.best { font-weight: 700; color: var(--fused); } table.grid tr.grp td { color: var(--soft); font-size: 13px; padding-bottom: 0; border-bottom: 0; } table.grid td.ind { padding-left: 22px; }
+table.grid td.best, table.grid td b.pb { font-weight: 700; color: var(--fused); } table.grid tr.grp td { color: var(--soft); font-size: 13px; padding-bottom: 0; border-bottom: 0; } table.grid td.ind { padding-left: 22px; }
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
 .steps.lessons .step::before { content: none; } .steps.lessons { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 1020px) { .steps.lessons { grid-template-columns: minmax(0, 1fr); } }

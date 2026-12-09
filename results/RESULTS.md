@@ -28,7 +28,7 @@ Results:
 
 - **Census counts.** The fused kernel beats the same anchor in 77 configurations on H100 and 69 on H200. It beats the fastest unfused implementation in 33 and 32.
 - **Cost-model accuracy.** With priors from the same GPU, the cost model is right in 560 of 576 verdicts against the fastest unfused implementation.
-- **Paper table.** The script reproduces every cell of the paper's table except one. For A800 against the fastest unfused implementation with priors from H100, it gives 6 errors where the table prints 7.
+- **Paper table.** The script reproduces every cell of the paper's table.
 
 `e1_qk_speedups.csv` is an earlier batch-1 run of the same census on H100 and H200. It is kept only because the `--refine` mode of `src/e1_rope_publication_v1.py` reads its shape list. Use the ledgers for numbers.
 
@@ -49,7 +49,7 @@ Timing an unfused implementation against itself gives ratios within 0.990–1.00
 ## Rejected fusion sites
 
 - `e8_failure_cases.csv`: H200 rows for RMSNorm in the projection prologue (Qwen3-0.6B) and SwiGLU in the projection epilogue (Llama3-8B, Qwen2.5-3B). Each row gives plain, fused and vendor timings. The SwiGLU epilogue beats its anchor by 1.02–1.06× and still loses to cuBLAS.
-- `e3a_h200_speedups.csv` (H200) and `20261017/e3a_h100_strict/` (H100): staged normalization in MoE expert GEMMs over 36 configurations per GPU. Forward plus backward, the in-loop and staged candidates are slower than the unfused expert path in every configuration of these two files. `20261017/e3a_h200_strict_*.csv` is a strict H200 rerun of the same grid with trace and exclusivity checks.
+- `e3a_h200_speedups.csv` (H200) and `20261017/e3a_h100_strict/` (H100): staged normalization in MoE expert GEMMs over 36 configurations per GPU. Forward plus backward, the in-loop and staged candidates are slower than the unfused expert path in every configuration.
 - `20261017/c_h100_gpu3_strict/` (H100) and `abc/c_strict_20261017/` (H200): jagged concatenation with LayerNorm on a public recommendation workload, 64 configurations. On H100 the fused kernel beats `torch.compile` in all 64 and loses to a single PyTorch LayerNorm kernel in 61.
 
 These are isolated operator studies and do not imply end-to-end acceleration.
